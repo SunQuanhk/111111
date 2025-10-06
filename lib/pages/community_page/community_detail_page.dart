@@ -10,7 +10,6 @@ import 'post.dart';
 import 'post_card.dart';
 import 'community_management_dialog.dart';
 import 'providers.dart';
-// ❌ Removed: import '../l10n/app_localizations.dart';
 
 class CommunityDetailPage extends ConsumerStatefulWidget {
   final Community community;
@@ -34,6 +33,7 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
   File? _selectedImage;
   double _uploadProgress = 0.0;
   String? _userRole;
+  bool _isCreatingPost = false;
 
   @override
   void initState() {
@@ -47,21 +47,21 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    final roleDoc = await FirebaseFirestore.instance
-        .collection('communities')
-        .doc(widget.community.id)
-        .collection('roles')
-        .doc(user.uid)
-        .get();
+    try {
+      final roleDoc = await FirebaseFirestore.instance
+          .collection('communities')
+          .doc(widget.community.id)
+          .collection('roles')
+          .doc(user.uid)
+          .get();
 
-    if (!mounted) return;
-    setState(() {
-      final data = roleDoc.data();
-setState(() {
-  _userRole = roleDoc.exists ? (data?['role'] as String?) : null;
-});
-
-    });
+      if (!mounted) return;
+      setState(() {
+        _userRole = roleDoc.exists ? (roleDoc.data()?['role'] as String?) : null;
+      });
+    } catch (e) {
+      print('Error checking user role: $e');
+    }
   }
 
   void _scrollListener() {
@@ -75,55 +75,79 @@ setState(() {
     if (_isLoading) return;
     setState(() => _isLoading = true);
 
-    Query query = FirebaseFirestore.instance
-        .collection('communities')
-        .doc(widget.community.id)
-        .collection('posts')
-        .orderBy('createdAt', descending: true)
-        .limit(20);
+    try {
+      Query query = FirebaseFirestore.instance
+          .collection('communities')
+          .doc(widget.community.id)
+          .collection('posts')
+          .orderBy('createdAt', descending: true)
+          .limit(20);
 
-    // NOTE: add search logic if needed (simple contains search is not efficient).
+      final snapshot = await query.get();
 
-    final snapshot = await query.get();
-
-    if (!mounted) return;
-    setState(() {
-      _posts = snapshot.docs.map((doc) => Post.fromFirestore(doc)).toList();
-      _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
-      _hasMore = snapshot.docs.length == 20;
-      _isLoading = false;
-    });
+      if (!mounted) return;
+      setState(() {
+        _posts = snapshot.docs.map((doc) => Post.fromFirestore(doc)).toList();
+        _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
+        _hasMore = snapshot.docs.length == 20;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading posts: $e');
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error loading posts: $e')),
+      );
+    }
   }
 
   Future<void> _loadMorePosts() async {
     if (_isLoading || !_hasMore || _lastDocument == null) return;
     setState(() => _isLoading = true);
 
-    final snapshot = await FirebaseFirestore.instance
-        .collection('communities')
-        .doc(widget.community.id)
-        .collection('posts')
-        .orderBy('createdAt', descending: true)
-        .startAfterDocument(_lastDocument!)
-        .limit(20)
-        .get();
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('communities')
+          .doc(widget.community.id)
+          .collection('posts')
+          .orderBy('createdAt', descending: true)
+          .startAfterDocument(_lastDocument!)
+          .limit(20)
+          .get();
 
-    if (!mounted) return;
-    setState(() {
-      _posts.addAll(snapshot.docs.map((doc) => Post.fromFirestore(doc)));
-      _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
-      _hasMore = snapshot.docs.length == 20;
-      _isLoading = false;
-    });
+      if (!mounted) return;
+      setState(() {
+        _posts.addAll(snapshot.docs.map((doc) => Post.fromFirestore(doc)));
+        _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
+        _hasMore = snapshot.docs.length == 20;
+        _isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading more posts: $e');
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _pickImage() async {
-    final pickedFile = await _imagePicker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (pickedFile != null) {
+        if (!mounted) return;
+        setState(() {
+          _selectedImage = File(pickedFile.path);
+        });
+      }
+    } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _selectedImage = File(pickedFile.path);
-      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error picking image: $e')),
+      );
     }
   }
 
@@ -133,62 +157,112 @@ setState(() {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return null;
 
-    final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-    final ref = FirebaseStorage.instance
-        .ref()
-        .child('postImages/${widget.community.id}/${user.uid}/$fileName');
-
-    final uploadTask = ref.putFile(_selectedImage!);
-
-    final sub = uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
-      if (!mounted) return;
-      final total = snapshot.totalBytes;
-      final transferred = snapshot.bytesTransferred;
-      setState(() {
-        _uploadProgress = total > 0 ? transferred / total : 0.0;
-      });
-    });
-
     try {
-      final snapshot = await uploadTask;
-      return await snapshot.ref.getDownloadURL();
-    } finally {
-      await sub.cancel();
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance
+          .ref()
+          .child('postImages/${widget.community.id}/${user.uid}/$fileName');
+
+      final uploadTask = ref.putFile(_selectedImage!);
+
+      final sub = uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
+        if (!mounted) return;
+        final total = snapshot.totalBytes;
+        final transferred = snapshot.bytesTransferred;
+        setState(() {
+          _uploadProgress = total > 0 ? transferred / total : 0.0;
+        });
+      });
+
+      try {
+        final snapshot = await uploadTask;
+        return await snapshot.ref.getDownloadURL();
+      } finally {
+        await sub.cancel();
+      }
+    } catch (e) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error uploading image: $e')),
+      );
+      return null;
     }
   }
 
   Future<void> _createPost() async {
-    if (_postController.text.trim().isEmpty && _selectedImage == null) return;
-
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-
-    String? imageUrl;
-    if (_selectedImage != null) {
-      imageUrl = await _uploadImage();
+    if (_postController.text.trim().isEmpty && _selectedImage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter text or select an image')),
+      );
+      return;
     }
 
-    await FirebaseFirestore.instance
-        .collection('communities')
-        .doc(widget.community.id)
-        .collection('posts')
-        .add({
-      'authorId': user.uid,
-      'text': _postController.text.trim(),
-      'images': imageUrl != null ? [imageUrl] : [],
-      'likes': 0,
-      'comments': 0,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You must be logged in to post')),
+      );
+      return;
+    }
 
-    if (!mounted) return;
-    setState(() {
-      _postController.clear();
-      _selectedImage = null;
-      _uploadProgress = 0.0;
-    });
+    if (_isCreatingPost) return;
 
-    _loadPosts();
+    setState(() => _isCreatingPost = true);
+
+    try {
+      String? imageUrl;
+      if (_selectedImage != null) {
+        imageUrl = await _uploadImage();
+        if (imageUrl == null && _selectedImage != null) {
+          // Upload failed
+          if (!mounted) return;
+          setState(() => _isCreatingPost = false);
+          return;
+        }
+      }
+
+      await FirebaseFirestore.instance
+          .collection('communities')
+          .doc(widget.community.id)
+          .collection('posts')
+          .add({
+        'authorId': user.uid,
+        'text': _postController.text.trim(),
+        'images': imageUrl != null ? [imageUrl] : [],
+        'likes': 0,
+        'comments': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Post created successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      
+      setState(() {
+        _postController.clear();
+        _selectedImage = null;
+        _uploadProgress = 0.0;
+        _isCreatingPost = false;
+      });
+
+      await _loadPosts();
+    } catch (e) {
+      print('Error creating post: $e');
+      if (!mounted) return;
+      setState(() => _isCreatingPost = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error creating post: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   Future<void> _updateHeadImage() async {
@@ -203,28 +277,46 @@ setState(() {
       return;
     }
 
-    final pickedFile = await _imagePicker.pickImage(source: ImageSource.gallery);
-    if (pickedFile == null) return;
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        maxHeight: 600,
+        imageQuality: 85,
+      );
+      if (pickedFile == null) return;
 
-    final file = File(pickedFile.path);
-    final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-    final ref = FirebaseStorage.instance
-        .ref()
-        .child('communityHeads/${widget.community.id}/$fileName');
+      final file = File(pickedFile.path);
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance
+          .ref()
+          .child('communityHeads/${widget.community.id}/$fileName');
 
-    final uploadTask = ref.putFile(file);
-    final snapshot = await uploadTask;
-    final imageUrl = await snapshot.ref.getDownloadURL();
+      final uploadTask = ref.putFile(file);
+      final snapshot = await uploadTask;
+      final imageUrl = await snapshot.ref.getDownloadURL();
 
-    await FirebaseFirestore.instance
-        .collection('communities')
-        .doc(widget.community.id)
-        .update({'headImageUrl': imageUrl});
+      await FirebaseFirestore.instance
+          .collection('communities')
+          .doc(widget.community.id)
+          .update({'headImageUrl': imageUrl});
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Head image updated successfully')),
-    );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Head image updated successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating head image: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -260,7 +352,7 @@ setState(() {
                   context: context,
                   builder: (context) => CommunityManagementDialog(
                     community: widget.community,
-                    userRole: _userRole!, // safe because shown only if owner/mod
+                    userRole: _userRole!,
                   ),
                 );
               },
@@ -312,11 +404,17 @@ setState(() {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.photo),
-                            onPressed: _pickImage,
+                            onPressed: _isCreatingPost ? null : _pickImage,
                           ),
                           ElevatedButton(
-                            onPressed: _createPost,
-                            child: const Text('Post'),
+                            onPressed: _isCreatingPost ? null : _createPost,
+                            child: _isCreatingPost
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Text('Post'),
                           ),
                         ],
                       ),
@@ -347,9 +445,11 @@ setState(() {
                                 padding: EdgeInsets.zero,
                                 icon: const Icon(Icons.close, size: 16),
                                 color: Colors.white,
-                                onPressed: () {
-                                  setState(() => _selectedImage = null);
-                                },
+                                onPressed: _isCreatingPost
+                                    ? null
+                                    : () {
+                                        setState(() => _selectedImage = null);
+                                      },
                               ),
                             ),
                           ),
@@ -357,7 +457,19 @@ setState(() {
                       ),
                     ),
                   if (_uploadProgress > 0 && _uploadProgress < 1)
-                    LinearProgressIndicator(value: _uploadProgress),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(
+                        children: [
+                          LinearProgressIndicator(value: _uploadProgress),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Uploading: ${(_uploadProgress * 100).toStringAsFixed(0)}%',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -365,28 +477,55 @@ setState(() {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _loadPosts,
-              child: ListView.builder(
-                controller: _scrollController,
-                itemCount: _posts.length + (_isLoading ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == _posts.length) {
-                    return const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(16.0),
-                        child: CircularProgressIndicator(),
+              child: _posts.isEmpty && !_isLoading
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.post_add,
+                            size: 64,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No posts yet',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  color: Colors.grey[600],
+                                ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Be the first to post!',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Colors.grey[500],
+                                ),
+                          ),
+                        ],
                       ),
-                    );
-                  }
-                  return PostCard(
-                    post: _posts[index],
-                    communityId: widget.community.id,
-                    isOwnerOrMod: isOwnerOrMod,
-                    onDeleted: () {
-                      setState(() => _posts.removeAt(index));
-                    },
-                  );
-                },
-              ),
+                    )
+                  : ListView.builder(
+                      controller: _scrollController,
+                      itemCount: _posts.length + (_isLoading ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == _posts.length) {
+                          return const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(16.0),
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
+                        return PostCard(
+                          post: _posts[index],
+                          communityId: widget.community.id,
+                          isOwnerOrMod: isOwnerOrMod,
+                          onDeleted: () {
+                            setState(() => _posts.removeAt(index));
+                          },
+                        );
+                      },
+                    ),
             ),
           ),
         ],

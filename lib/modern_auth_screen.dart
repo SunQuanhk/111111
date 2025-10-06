@@ -15,6 +15,7 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
     with TickerProviderStateMixin {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   
@@ -22,6 +23,7 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
   bool _rememberMe = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -59,6 +61,7 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
     _animationController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -76,7 +79,6 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
       );
       
       if (mounted) {
-        // Navigate to your main screen
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (context) => HomePage()),
@@ -85,9 +87,7 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
     } on FirebaseAuthException catch (e) {
       _showErrorSnackBar(_getFirebaseErrorMessage(e));
     } catch (e) {
-      // Handle the type cast error
       print('Auth error: $e');
-      // Check if user is actually signed in despite the error
       if (FirebaseAuth.instance.currentUser != null) {
         if (mounted) {
           Navigator.pushReplacement(
@@ -115,11 +115,9 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
         password: _passwordController.text,
       );
       
-      // Update display name
       await userCredential.user?.updateDisplayName(_nameController.text.trim());
       
       if (mounted) {
-        // Navigate to your main screen
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (context) => HomePage()),
@@ -128,14 +126,12 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
     } on FirebaseAuthException catch (e) {
       _showErrorSnackBar(_getFirebaseErrorMessage(e));
     } catch (e) {
-      // Handle the type cast error
       print('Auth error: $e');
-      // Check if user is actually signed in despite the error
       if (FirebaseAuth.instance.currentUser != null) {
         if (mounted) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) =>  HomePage()),
+            MaterialPageRoute(builder: (context) => HomePage()),
           );
         }
       } else {
@@ -167,7 +163,6 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
       await FirebaseAuth.instance.signInWithCredential(credential);
       
       if (mounted) {
-        // Navigate to your main screen
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (context) => HomePage()),
@@ -175,6 +170,44 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
       }
     } catch (e) {
       _showErrorSnackBar('Google sign-in failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    
+    if (email.isEmpty) {
+      _showErrorSnackBar('Please enter your email address first.');
+      return;
+    }
+    
+    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+      _showErrorSnackBar('Please enter a valid email address.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      
+      if (mounted) {
+        _showSuccessSnackBar(
+          'Password reset email sent! Please check your inbox.',
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      String message = 'Failed to send reset email.';
+      if (e.code == 'user-not-found') {
+        message = 'No account found with this email address.';
+      } else if (e.code == 'invalid-email') {
+        message = 'Invalid email address.';
+      }
+      _showErrorSnackBar(message);
+    } catch (e) {
+      _showErrorSnackBar('An error occurred. Please try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -208,6 +241,17 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
     );
   }
 
+  void _showSuccessSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green.shade400,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
   void _toggleMode() {
     setState(() {
       _isSignIn = !_isSignIn;
@@ -233,10 +277,8 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
         ),
         child: Stack(
           children: [
-            // Animated background particles
             ...List.generate(20, (index) => _buildFloatingParticle(index)),
             
-            // Main content
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -328,6 +370,10 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
                   _buildEmailField(),
                   const SizedBox(height: 16),
                   _buildPasswordField(),
+                  if (!_isSignIn) ...[
+                    const SizedBox(height: 16),
+                    _buildConfirmPasswordField(),
+                  ],
                   const SizedBox(height: 8),
                   if (_isSignIn) _buildRememberMeRow(),
                   const SizedBox(height: 24),
@@ -454,6 +500,32 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
     );
   }
 
+  Widget _buildConfirmPasswordField() {
+    return _buildTextField(
+      controller: _confirmPasswordController,
+      label: 'Confirm Password',
+      hint: 'Re-enter your password',
+      prefixIcon: Icons.lock_outline,
+      obscureText: _obscureConfirmPassword,
+      suffixIcon: IconButton(
+        icon: Icon(
+          _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+          color: Colors.white.withOpacity(0.6),
+        ),
+        onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+      ),
+      validator: (value) {
+        if (value?.isEmpty ?? true) {
+          return 'Please confirm your password';
+        }
+        if (value != _passwordController.text) {
+          return 'Passwords do not match';
+        }
+        return null;
+      },
+    );
+  }
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
@@ -527,9 +599,7 @@ class _ModernAuthScreenState extends State<ModernAuthScreen>
           ],
         ),
         TextButton(
-          onPressed: () {
-            // Implement forgot password
-          },
+          onPressed: _isLoading ? null : _resetPassword,
           child: const Text(
             'Forgot Password?',
             style: TextStyle(

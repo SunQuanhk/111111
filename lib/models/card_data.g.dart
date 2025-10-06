@@ -1,10 +1,5 @@
-// GENERATED CODE - DO NOT MODIFY BY HAND
-
 part of 'card_data.dart';
 
-// **************************************************************************
-// JsonSerializableGenerator
-// **************************************************************************
 
 CardData _$CardDataFromJson(Map<String, dynamic> json) => CardData(
       json['id'] as int,

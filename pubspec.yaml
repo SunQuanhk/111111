@@ -51,7 +51,7 @@ dependencies:
   connectivity_plus: ^7.0.0
   flutter_local_notifications: ^17.2.1
   flutter_staggered_animations: ^1.1.1
-
+  json_serializable: ^6.7.0
   # State management
   flutter_riverpod: ^2.5.1
 

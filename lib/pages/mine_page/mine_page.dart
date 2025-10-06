@@ -8,7 +8,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -40,36 +39,36 @@ class MinePage extends StatefulWidget {
 }
 
 class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
-  // Controllers
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late TabController _tabController;
   late AnimationController _fadeController;
   late AnimationController _scaleController;
 
-  // Firebase
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
-  // State
   final ImagePicker _picker = ImagePicker();
   bool _isLoading = true;
   bool _isFollowing = false;
+  int _currentBannerIndex = 0;
 
-  // User data
   Map<String, dynamic> _userData = {
-    'name': '...',
-    'userId': '...',
-    'bio': '',
+    'name': 'kheshigten',
+    'userId': '94115180391',
+    'bio': '666666666666666666666',
     'profileImageUrl': '',
     'bannerImageUrl': '',
-    'following': 0,
-    'followers': 0,
+    'following': 3,
+    'followers': 1,
     'likes': 0,
     'saves': 0,
     'publicPosts': 0,
     'privatePosts': 0,
     'collections': 0,
+    'level': 7,
+    'age': 20,
+    'location': 'Hong Kong, China',
   };
 
   List<dynamic> _posts = [];
@@ -115,10 +114,8 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
           _isLoading = false;
         });
 
-        // Load posts
         _loadPosts();
 
-        // Check if following (for other profiles)
         if (!widget.isOwnProfile) {
           _checkFollowStatus();
         }
@@ -126,7 +123,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
         setState(() => _isLoading = false);
       }
     } catch (e) {
-      // ignore: avoid_print
       print('Error loading user data: $e');
       setState(() => _isLoading = false);
     }
@@ -136,7 +132,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     try {
       String uid = widget.userId ?? _auth.currentUser?.uid ?? '';
 
-      // Load user's posts
       QuerySnapshot postsSnapshot = await _firestore
           .collection('posts')
           .where('userId', isEqualTo: uid)
@@ -149,7 +144,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
             .toList();
       });
     } catch (e) {
-      // ignore: avoid_print
       print('Error loading posts: $e');
     }
   }
@@ -170,7 +164,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
         _isFollowing = followDoc.exists;
       });
     } catch (e) {
-      // ignore: avoid_print
       print('Error checking follow status: $e');
     }
   }
@@ -181,12 +174,10 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
       data: _buildTheme(),
       child: Scaffold(
         key: _scaffoldKey,
-        backgroundColor: const Color(0xFF0A0B14),
+        backgroundColor: const Color(0xFF000000),
         drawer: widget.isOwnProfile
-    ? Drawer(
-        child: NavigationDrawerPage(), // remove profile:null unless required
-      )
-    : null,
+            ? Drawer(child: NavigationDrawerPage())
+            : null,
         body: _isLoading ? _buildLoadingState() : _buildContent(),
         floatingActionButton: widget.isOwnProfile ? _buildFAB() : null,
       ),
@@ -196,41 +187,30 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
   ThemeData _buildTheme() {
     return ThemeData(
       brightness: Brightness.dark,
-      primaryColor: const Color(0xFF00D4FF),
-      scaffoldBackgroundColor: const Color(0xFF0A0B14),
+      primaryColor: const Color(0xFFFF2442),
+      scaffoldBackgroundColor: const Color(0xFF000000),
       fontFamily: 'SF Pro Display',
       colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF00D4FF),
-        secondary: Color(0xFFFF4B7D),
-        surface: Color(0xFF1A1B2E),
-        background: Color(0xFF0A0B14),
+        primary: Color(0xFFFF2442),
+        secondary: Color(0xFFFFD700),
+        surface: Color(0xFF1A1A1A),
+        background: Color(0xFF000000),
       ),
     );
   }
 
   Widget _buildLoadingState() {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0A0B14), Color(0xFF1A1B2E)],
-        ),
-      ),
+      color: Colors.black,
       child: Shimmer.fromColors(
-        baseColor: Colors.grey[800]!,
-        highlightColor: Colors.grey[700]!,
+        baseColor: Colors.grey[900]!,
+        highlightColor: Colors.grey[800]!,
         child: Column(
           children: [
-            Container(height: 300, color: Colors.white),
+            Container(height: 380, color: Colors.white),
             const SizedBox(height: 20),
             Container(
                 height: 80,
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                color: Colors.white),
-            const SizedBox(height: 20),
-            Container(
-                height: 100,
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 color: Colors.white),
           ],
@@ -243,13 +223,12 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        // Header with banner and profile
         SliverAppBar(
-          expandedHeight: 320,
+          expandedHeight: 380,
           floating: false,
           pinned: true,
           stretch: true,
-          backgroundColor: Colors.transparent,
+          backgroundColor: Colors.black,
           flexibleSpace: FlexibleSpaceBar(
             stretchModes: const [
               StretchMode.zoomBackground,
@@ -259,9 +238,7 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
           ),
           leading: IconButton(
             icon: Icon(
-              widget.isOwnProfile
-                  ? Icons.menu_rounded
-                  : Icons.arrow_back_ios_rounded,
+              widget.isOwnProfile ? Icons.menu : Icons.arrow_back_ios,
               color: Colors.white,
             ),
             onPressed: () {
@@ -274,8 +251,8 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
           ),
           actions: [
             IconButton(
-              icon:
-                  const Icon(CupertinoIcons.qrcode_viewfinder, color: Colors.white),
+              icon: const Icon(CupertinoIcons.qrcode_viewfinder,
+                  color: Colors.white),
               onPressed: _openQRScanner,
             ),
             IconButton(
@@ -284,48 +261,15 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
             ),
           ],
         ),
-
-        // Stats Row
-        SliverToBoxAdapter(
-          child: _buildStatsRow(),
-        ),
-
-        // Action Buttons
-        SliverToBoxAdapter(
-          child: _buildActionButtons(),
-        ),
-
-        // Quick Actions (Market, Orders, Cart)
+        SliverToBoxAdapter(child: _buildStatsAndActions()),
         if (widget.isOwnProfile)
-          SliverToBoxAdapter(
-            child: _buildQuickActions(),
-          ),
-
-        // Tabs Header
+          SliverToBoxAdapter(child: _buildQuickActions()),
         SliverPersistentHeader(
           pinned: true,
           delegate: _SliverTabBarDelegate(
-            TabBar(
-              controller: _tabController,
-              indicatorColor: const Color(0xFF00D4FF),
-              indicatorWeight: 3,
-              indicatorSize: TabBarIndicatorSize.label,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.grey[600],
-              labelStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-              tabs: const [
-                Tab(text: '笔记'),
-                Tab(text: '收藏'),
-                Tab(text: '赞过'),
-              ],
-            ),
+            _buildTabBar(),
           ),
         ),
-
-        // Tab Content
         SliverFillRemaining(
           child: TabBarView(
             controller: _tabController,
@@ -344,9 +288,8 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Banner Background
+        // Background Image
         Container(
-          height: 320,
           decoration: BoxDecoration(
             image: _userData['bannerImageUrl']?.isNotEmpty == true
                 ? DecorationImage(
@@ -354,20 +297,13 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
                         _userData['bannerImageUrl']),
                     fit: BoxFit.cover,
                   )
-                : null,
-            gradient: _userData['bannerImageUrl']?.isEmpty ?? true
-                ? const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF667eea),
-                      Color(0xFF764ba2),
-                    ],
-                  )
-                : null,
+                : const DecorationImage(
+                    image: NetworkImage(
+                        'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800'),
+                    fit: BoxFit.cover,
+                  ),
           ),
         ),
-
         // Gradient Overlay
         Container(
           decoration: BoxDecoration(
@@ -376,166 +312,187 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
               end: Alignment.bottomCenter,
               colors: [
                 Colors.transparent,
-                const Color(0xFF0A0B14).withOpacity(0.7),
-                const Color(0xFF0A0B14),
+                Colors.black.withOpacity(0.3),
+                Colors.black.withOpacity(0.8),
               ],
-              stops: const [0.3, 0.8, 1.0],
+              stops: const [0.4, 0.7, 1.0],
             ),
           ),
         ),
-
-        // Profile Info
+        // Content
         Positioned(
-          bottom: 20,
           left: 20,
           right: 20,
+          bottom: 20,
+          top: 80,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Avatar with add button
-              Stack(
+              // Profile Image and VIP Badge
+              Row(
                 children: [
-                  Hero(
-                    tag: 'profile_avatar',
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.3),
-                          width: 3,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
-                            blurRadius: 20,
-                            spreadRadius: 5,
+                  Stack(
+                    children: [
+                      Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.5),
+                            width: 3,
                           ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: _userData['profileImageUrl']?.isNotEmpty == true
-                            ? CachedNetworkImage(
-                                imageUrl: _userData['profileImageUrl'],
-                                fit: BoxFit.cover,
-                                placeholder: (context, url) => Container(
+                        ),
+                        child: ClipOval(
+                          child: _userData['profileImageUrl']?.isNotEmpty == true
+                              ? CachedNetworkImage(
+                                  imageUrl: _userData['profileImageUrl'],
+                                  fit: BoxFit.cover,
+                                  placeholder: (context, url) => Container(
+                                    color: Colors.grey[800],
+                                    child: Icon(Icons.person,
+                                        size: 40, color: Colors.grey[600]),
+                                  ),
+                                )
+                              : Container(
                                   color: Colors.grey[800],
                                   child: Icon(Icons.person,
                                       size: 40, color: Colors.grey[600]),
                                 ),
-                              )
-                            : Container(
-                                color: Colors.grey[800],
-                                child: Icon(Icons.person,
-                                    size: 40, color: Colors.grey[600]),
-                              ),
-                      ),
-                    ),
-                  ),
-
-                  // Emoji status
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFFD700),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Text('😎', style: TextStyle(fontSize: 16)),
-                    ),
-                  ),
-
-                  // Add/Change button
-                  if (widget.isOwnProfile)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: GestureDetector(
-                        onTap: _changeAvatar,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFD700),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.2),
-                                blurRadius: 5,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(Icons.add,
-                              color: Colors.black, size: 20),
                         ),
                       ),
-                    ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              // Name
-              Text(
-                _userData['name'] ?? 'User',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              // User ID with copy (FROSTED)
-              GestureDetector(
-                onTap: _copyUserId,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      color: Colors.white.withOpacity(0.1),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '小红书号：${_userData['userId'] ?? ''}',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 13,
+                      if (widget.isOwnProfile)
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: GestureDetector(
+                            onTap: _changeAvatar,
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFD700),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: const Icon(Icons.add,
+                                  color: Colors.black, size: 16),
                             ),
                           ),
-                          const SizedBox(width: 5),
-                          const Icon(Icons.copy_rounded,
-                              size: 14, color: Colors.white70),
-                        ],
+                        ),
+                      // VIP Badge
+                      Positioned(
+                        top: -5,
+                        left: -5,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Text(
+                            'VIP',
+                            style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  // Level
+                  Text(
+                    '${_userData['level'] ?? 7}!',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 48,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              // User ID
+              GestureDetector(
+                onTap: _copyUserId,
+                child: Row(
+                  children: [
+                    Text(
+                      'ID: ${_userData['userId'] ?? ''}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      CupertinoIcons.doc_on_clipboard,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              // Location
+              Row(
+                children: [
+                  Text(
+                    'IP Address: ${_userData['location'] ?? 'Unknown'}',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    CupertinoIcons.info_circle,
+                    color: Colors.white70,
+                    size: 14,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Dots Indicator
+              Row(
+                children: List.generate(
+                  3,
+                  (index) => Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _currentBannerIndex == index
+                          ? Colors.white
+                          : Colors.white.withOpacity(0.4),
                     ),
                   ),
                 ),
               ),
-
-              // Bio
-              if (_userData['bio']?.isNotEmpty == true) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _userData['bio'],
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              const SizedBox(height: 16),
+              // Age Badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-              ],
+                child: Text(
+                  'Age ${_userData['age'] ?? 20}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -543,29 +500,37 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildStatsRow() {
+  Widget _buildStatsAndActions() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      padding: const EdgeInsets.all(20),
+      child: Column(
         children: [
-          _buildStatItem(
-            count: _userData['following'] ?? 0,
-            label: '关注',
-            onTap: () => _navigateToFollowing(),
+          // Stats Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _buildStatItem(
+                count: _userData['following'] ?? 0,
+                label: 'Following',
+                onTap: _navigateToFollowing,
+              ),
+              const SizedBox(width: 60),
+              _buildStatItem(
+                count: _userData['followers'] ?? 0,
+                label: 'Followers',
+                onTap: _navigateToFollowers,
+              ),
+              const SizedBox(width: 60),
+              _buildStatItem(
+                count: (_userData['likes'] ?? 0) + (_userData['saves'] ?? 0),
+                label: 'Likes&Col',
+                onTap: null,
+              ),
+            ],
           ),
-          _buildDivider(),
-          _buildStatItem(
-            count: _userData['followers'] ?? 0,
-            label: '粉丝',
-            onTap: () => _navigateToFollowers(),
-          ),
-          _buildDivider(),
-          _buildStatItem(
-            count: (_userData['likes'] ?? 0) + (_userData['saves'] ?? 0),
-            label: '获赞与收藏',
-            onTap: null,
-          ),
+          const SizedBox(height: 20),
+          // Action Buttons
+          _buildActionButtons(),
         ],
       ),
     );
@@ -580,21 +545,11 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
       onTap: onTap,
       child: Column(
         children: [
-          const AnimatedDefaultTextStyle(
-            duration: Duration(milliseconds: 300),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-            child: SizedBox.shrink(), // placeholder for animation widget tree
-          ),
-          // Replace with direct Text to actually show number (AnimatedDefaultTextStyle above keeps style anim)
           Text(
-            _formatCount(count),
+            count.toString(),
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 24,
+              fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -603,7 +558,7 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
             label,
             style: TextStyle(
               color: Colors.grey[500],
-              fontSize: 12,
+              fontSize: 13,
             ),
           ),
         ],
@@ -611,93 +566,77 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildDivider() {
-    return Container(
-      width: 1,
-      height: 30,
-      color: Colors.grey[800],
-    );
-  }
-
   Widget _buildActionButtons() {
     if (widget.isOwnProfile) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildGradientButton(
-                text: '编辑资料',
-                onPressed: _editProfile,
-                gradient: const [Color(0xFF667eea), Color(0xFF764ba2)],
-              ),
+      return Row(
+        children: [
+          Expanded(
+            child: _buildOutlineButton(
+              text: 'Edit Profile',
+              onPressed: _editProfile,
             ),
-            const SizedBox(width: 12),
-            _buildCircleButton(
-              icon: Icons.settings_outlined,
-              onPressed: _openSettings,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          _buildIconButton(
+            icon: Icons.settings_outlined,
+            onPressed: _openSettings,
+          ),
+        ],
       );
     } else {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildGradientButton(
-                text: _isFollowing ? '已关注' : '关注',
-                onPressed: _toggleFollow,
-                gradient: _isFollowing
-                    ? [Colors.grey[700]!, Colors.grey[600]!]
-                    : const [Color(0xFF00D4FF), Color(0xFF00A8E8)],
-              ),
+      return Row(
+        children: [
+          Expanded(
+            child: _isFollowing
+                ? _buildOutlineButton(
+                    text: 'Following',
+                    onPressed: _toggleFollow,
+                  )
+                : _buildFilledButton(
+                    text: 'Follow',
+                    onPressed: _toggleFollow,
+                  ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildOutlineButton(
+              text: 'Message',
+              onPressed: _sendMessage,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildOutlineButton(
-                text: '私信',
-                onPressed: _sendMessage,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
     }
   }
 
   Widget _buildQuickActions() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Row(
         children: [
           Expanded(
             child: _buildActionCard(
-              title: '市集',
-              subtitle: '友好商品友好价',
+              title: 'Shop',
+              subtitle: 'Friendly goods...',
               icon: CupertinoIcons.bag_fill,
-              color: const Color(0xFF667eea),
               onTap: _navigateToMarket,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: _buildActionCard(
-              title: '订单',
-              subtitle: '查看我的订单',
+              title: 'Orders',
+              subtitle: 'Check my orde...',
               icon: CupertinoIcons.doc_text_fill,
-              color: const Color(0xFF00D4FF),
               onTap: _navigateToOrders,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: _buildActionCard(
-              title: '购物车',
-              subtitle: '查看推荐好物',
+              title: 'Cart',
+              subtitle: '0 items',
               icon: CupertinoIcons.cart_fill,
-              color: const Color(0xFFFF4B7D),
               onTap: _navigateToCart,
             ),
           ),
@@ -710,7 +649,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     required String title,
     required String subtitle,
     required IconData icon,
-    required Color color,
     required VoidCallback onTap,
   }) {
     return GestureDetector(
@@ -718,42 +656,31 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              color.withOpacity(0.8),
-              color.withOpacity(0.6),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: color.withOpacity(0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          color: const Color(0xFF1A1A1A),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: Colors.white, size: 24),
-            const SizedBox(height: 8),
+            Icon(icon, color: Colors.white70, size: 24),
+            const SizedBox(height: 12),
             Text(
               title,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 15,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
             ),
+            const SizedBox(height: 2),
             Text(
               subtitle,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 11,
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 12,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -761,64 +688,96 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildNotesTab() {
+  Widget _buildTabBar() {
     return Container(
-      color: const Color(0xFF0A0B14),
+      color: Colors.black,
       child: Column(
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: TabBar(
+                  controller: _tabController,
+                  indicatorColor: const Color(0xFFFF2442),
+                  indicatorWeight: 2,
+                  labelColor: Colors.white,
+                  unselectedLabelColor: Colors.grey[600],
+                  labelStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  tabs: const [
+                    Tab(text: 'Notes'),
+                    Tab(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(CupertinoIcons.lock_fill, size: 14),
+                          SizedBox(width: 4),
+                          Text('Saves'),
+                        ],
+                      ),
+                    ),
+                    Tab(text: 'Likes'),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(CupertinoIcons.search, color: Colors.white),
+                onPressed: () {},
+              ),
+            ],
+          ),
           // Sub stats
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: [
-                _buildSubStat('公开', _userData['publicPosts'] ?? 0),
-                _buildSubStat('私密', _userData['privatePosts'] ?? 0),
-                _buildSubStat('合集', _userData['collections'] ?? 0),
+                const SizedBox(width: 20),
+                _buildSubStat('Public', _userData['publicPosts'] ?? 0),
+                const SizedBox(width: 40),
+                Row(
+                  children: [
+                    const Icon(CupertinoIcons.lock_fill,
+                        size: 12, color: Colors.grey),
+                    const SizedBox(width: 4),
+                    _buildSubStat('Private', _userData['privatePosts'] ?? 0),
+                  ],
+                ),
+                const SizedBox(width: 40),
+                _buildSubStat('Albums', _userData['collections'] ?? 0),
               ],
             ),
-          ),
-
-          // Content
-          Expanded(
-            child: _posts.isEmpty
-                ? _buildEmptyState(
-                    icon: CupertinoIcons.photo,
-                    title: '相册里的前八张照片',
-                    action: '去发布',
-                    onAction: _createPost,
-                  )
-                : _buildPostsGrid(),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildNotesTab() {
+    return Container(
+      color: Colors.black,
+      child: _posts.isEmpty
+          ? _buildEmptyState()
+          : _buildPostsGrid(),
+    );
+  }
+
   Widget _buildSavedTab() {
     return Container(
-      color: const Color(0xFF0A0B14),
+      color: Colors.black,
       child: _savedPosts.isEmpty
-          ? _buildEmptyState(
-              icon: CupertinoIcons.bookmark,
-              title: '暂无收藏',
-              action: '去发现',
-              onAction: () {},
-            )
+          ? _buildEmptyState()
           : _buildPostsGrid(posts: _savedPosts),
     );
   }
 
   Widget _buildLikedTab() {
     return Container(
-      color: const Color(0xFF0A0B14),
+      color: Colors.black,
       child: _likedPosts.isEmpty
-          ? _buildEmptyState(
-              icon: CupertinoIcons.heart,
-              title: '暂无点赞',
-              action: '去探索',
-              onAction: () {},
-            )
+          ? _buildEmptyState()
           : _buildPostsGrid(posts: _likedPosts),
     );
   }
@@ -828,47 +787,50 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
       children: [
         Text(
           label,
-          style: TextStyle(color: Colors.grey[500], fontSize: 13),
+          style: TextStyle(color: Colors.grey[600], fontSize: 13),
         ),
         const SizedBox(width: 6),
         Text(
           count.toString(),
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+            fontSize: 13,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildEmptyState({
-    required IconData icon,
-    required String title,
-    required String action,
-    required VoidCallback onAction,
-  }) {
+  Widget _buildEmptyState() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 64, color: Colors.grey[700]),
-          const SizedBox(height: 16),
+          Icon(CupertinoIcons.photo_on_rectangle,
+              size: 80, color: Colors.grey[800]),
+          const SizedBox(height: 20),
           Text(
-            title,
+            'Clear Live Photos in music album',
             style: TextStyle(
-              color: Colors.grey[500],
+              color: Colors.grey[600],
               fontSize: 15,
             ),
           ),
-          const SizedBox(height: 24),
-          _buildGradientButton(
-            text: action,
-            onPressed: onAction,
-            gradient: const [Color(0xFF00D4FF), Color(0xFF00A8E8)],
-            padding:
-                const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+          const SizedBox(height: 40),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 14),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey[800]!, width: 1.5),
+              borderRadius: BorderRadius.circular(25),
+            ),
+            child: const Text(
+              'Post',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
@@ -892,8 +854,7 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
           child: Container(
             decoration: BoxDecoration(
               image: DecorationImage(
-                image:
-                    CachedNetworkImageProvider(post['thumbnail'] ?? ''),
+                image: CachedNetworkImageProvider(post['thumbnail'] ?? ''),
                 fit: BoxFit.cover,
               ),
             ),
@@ -918,67 +879,21 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
   }
 
   Widget _buildFAB() {
-    return ScaleTransition(
-      scale: CurvedAnimation(
-        parent: _scaleController..forward(),
-        curve: Curves.elasticOut,
-      ),
-      child: FloatingActionButton(
-        onPressed: _createPost,
-        backgroundColor: const Color(0xFFFFD700),
-        child: const Icon(Icons.add, color: Colors.black, size: 28),
-        elevation: 8,
-      ),
+    return FloatingActionButton(
+      onPressed: _createPost,
+      backgroundColor: const Color(0xFFFF2442),
+      child: const Icon(Icons.add, color: Colors.white, size: 28),
+      elevation: 8,
     );
   }
 
-  Widget _buildGradientButton({
-    required String text,
-    required VoidCallback onPressed,
-    required List<Color> gradient,
-    EdgeInsetsGeometry? padding,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: gradient),
-        borderRadius: BorderRadius.circular(25),
-        boxShadow: [
-          BoxShadow(
-            color: gradient[0].withOpacity(0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(25),
-          child: Container(
-            padding: padding ?? const EdgeInsets.symmetric(vertical: 12),
-            alignment: Alignment.center,
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOutlineButton({
+  Widget _buildFilledButton({
     required String text,
     required VoidCallback onPressed,
   }) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[600]!, width: 1),
+        color: const Color(0xFFFF2442),
         borderRadius: BorderRadius.circular(25),
       ),
       child: Material(
@@ -1003,25 +918,30 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildCircleButton({
-    required IconData icon,
+  Widget _buildOutlineButton({
+    required String text,
     required VoidCallback onPressed,
   }) {
-    // Frosted circular button
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          width: 44,
-          height: 44,
-          color: Colors.white.withOpacity(0.1),
-          child: Material(
-            color: Colors.transparent,
-            shape: const CircleBorder(),
-            child: InkWell(
-              onTap: onPressed,
-              customBorder: const CircleBorder(),
-              child: Icon(icon, color: Colors.white, size: 20),
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[700]!, width: 1.5),
+        borderRadius: BorderRadius.circular(25),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(25),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            alignment: Alignment.center,
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
@@ -1029,15 +949,28 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     );
   }
 
-  // Helper Methods
-  String _formatCount(int count) {
-    if (count >= 10000) {
-      return '${(count / 10000).toStringAsFixed(1)}w';
-    }
-    return count.toString();
+  Widget _buildIconButton({
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[700]!, width: 1.5),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(22),
+          child: Icon(icon, color: Colors.white, size: 20),
+        ),
+      ),
+    );
   }
 
-  // Navigation / Actions
   Future<void> _changeAvatar() async {
     final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
@@ -1055,7 +988,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
           _userData['profileImageUrl'] = downloadUrl;
         });
       } catch (e) {
-        // ignore: avoid_print
         print('Error uploading avatar: $e');
       }
     }
@@ -1064,9 +996,9 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
   void _copyUserId() {
     Clipboard.setData(ClipboardData(text: _userData['userId'] ?? ''));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('ID已复制'),
-        backgroundColor: Colors.green[600],
+      const SnackBar(
+        content: Text('User ID copied'),
+        backgroundColor: Color(0xFF4CAF50),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -1078,7 +1010,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
       String targetUid = widget.userId ?? '';
 
       if (_isFollowing) {
-        // Unfollow
         await _firestore
             .collection('users')
             .doc(currentUid)
@@ -1096,7 +1027,6 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
             .doc(currentUid)
             .update({'following': FieldValue.increment(-1)});
       } else {
-        // Follow
         await _firestore
             .collection('users')
             .doc(currentUid)
@@ -1119,15 +1049,12 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
         _isFollowing = !_isFollowing;
       });
     } catch (e) {
-      // ignore: avoid_print
       print('Error toggling follow: $e');
     }
   }
 
-  void _sendMessage() {
-    // Navigate to message page
-  }
-
+  void _sendMessage() {}
+  
   void _createPost() {
     Navigator.push(
       context,
@@ -1135,9 +1062,7 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
     );
   }
 
-  void _viewPost(Map<String, dynamic> post) {
-    // Navigate to post detail
-  }
+  void _viewPost(Map<String, dynamic> post) {}
 
   void _openQRScanner() {
     Navigator.push(
@@ -1164,7 +1089,8 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
             setState(() {
               _userData = updatedData as Map<String, dynamic>;
             });
-          }, profile: null,
+          },
+          profile: null,
         ),
       ),
     );
@@ -1185,7 +1111,8 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
   }
 
   void _navigateToFollowers() {
-    Navigator.push(context, CupertinoPageRoute(builder: (_) => const FollowersPage()));
+    Navigator.push(
+        context, CupertinoPageRoute(builder: (_) => const FollowersPage()));
   }
 
   void _navigateToMarket() {
@@ -1210,26 +1137,21 @@ class _MinePageState extends State<MinePage> with TickerProviderStateMixin {
   }
 }
 
-// Custom Sliver Delegate for TabBar
 class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar tabBar;
+  final Widget tabBar;
 
   _SliverTabBarDelegate(this.tabBar);
 
   @override
-  double get minExtent => tabBar.preferredSize.height + 16;
+  double get minExtent => 108;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height + 16;
+  double get maxExtent => 108;
 
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      color: const Color(0xFF0A0B14),
-      padding: const EdgeInsets.only(top: 8, bottom: 8),
-      child: tabBar,
-    );
+    return tabBar;
   }
 
   @override

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'modern_auth_screen.dart'; // Added import
+import 'modern_auth_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({Key? key}) : super(key: key);
@@ -13,8 +13,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final PageController _pageController;
   int _currentIndex = 0;
 
-  // Lazy controllers keyed by page index
-  final Map<int, VideoPlayerController> _controllers = {};
+  // Store controllers
+  final List<VideoPlayerController?> _controllers = [null, null, null, null];
+  final List<bool> _hasError = [false, false, false, false];
 
   final List<OnboardingData> _pages = [
     OnboardingData(
@@ -51,63 +52,94 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
-    _playIndex(0);
+    // Initialize first video immediately
+    _initializeVideo(0);
   }
 
   @override
   void dispose() {
     _pageController.dispose();
-    for (final c in _controllers.values) {
-      c.dispose();
+    for (final controller in _controllers) {
+      controller?.dispose();
     }
     super.dispose();
   }
 
-  Future<VideoPlayerController> _ensureController(int index) async {
-    if (_controllers[index] != null) return _controllers[index]!;
-    final ctrl = VideoPlayerController.asset(_pages[index].videoPath);
-    await ctrl.initialize();
-    await ctrl.setLooping(true);
-    await ctrl.setVolume(0);
-    _controllers[index] = ctrl;
-    return ctrl;
-  }
-
-  Future<void> _playIndex(int index) async {
-    // pause all
-    for (final c in _controllers.values) {
-      c.pause();
+  Future<void> _initializeVideo(int index) async {
+    if (index < 0 || index >= _pages.length) return;
+    if (_controllers[index] != null) {
+      debugPrint('Video $index already initialized, skipping');
+      return;
     }
 
-    final current = await _ensureController(index);
-    setState(() {}); // show first frame immediately
-    current.play();
-
-    // prewarm neighbors
-    _prewarm(index - 1);
-    _prewarm(index + 1);
-
-    // keep only close pages to avoid buffer issues
-    _disposeAllExcept({index, index - 1, index + 1});
-  }
-
-  Future<void> _prewarm(int index) async {
-    if (index < 0 || index >= _pages.length) return;
-    if (_controllers[index] != null) return;
     try {
-      final c = await _ensureController(index);
-      c.pause();
-      setState(() {});
-    } catch (_) {}
+      debugPrint('🎬 Starting initialization for video $index: ${_pages[index].videoPath}');
+      
+      final controller = VideoPlayerController.asset(_pages[index].videoPath);
+      
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+
+      if (mounted) {
+        setState(() {
+          _controllers[index] = controller;
+          _hasError[index] = false;
+        });
+        
+        debugPrint('✅ Video $index initialized successfully - isInitialized: ${controller.value.isInitialized}');
+        
+        // Play if this is the current page
+        if (index == _currentIndex) {
+          await controller.play();
+          debugPrint('▶️ Playing video $index (current page)');
+        }
+      }
+    } catch (e, stackTrace) {
+      debugPrint('❌ ERROR initializing video $index: $e');
+      debugPrint('Stack trace: $stackTrace');
+      
+      if (mounted) {
+        setState(() {
+          _hasError[index] = true;
+        });
+      }
+    }
   }
 
-  void _disposeAllExcept(Set<int> keep) {
-    final toDispose = _controllers.keys
-        .where((k) => !keep.contains(k))
-        .toList();
-    for (final k in toDispose) {
-      _controllers[k]?.dispose();
-      _controllers.remove(k);
+  void _onPageChanged(int index) {
+    debugPrint('📄 Page changed to $index');
+    
+    setState(() {
+      _currentIndex = index;
+    });
+
+    // Initialize current video if not already done
+    if (_controllers[index] == null) {
+      debugPrint('⏳ Video $index not initialized yet, initializing now...');
+      _initializeVideo(index);
+    }
+    
+    // Initialize next video in background
+    if (index + 1 < _pages.length && _controllers[index + 1] == null) {
+      debugPrint('⏳ Preloading video ${index + 1}');
+      _initializeVideo(index + 1);
+    }
+
+    // Manage playback for all videos
+    for (int i = 0; i < _controllers.length; i++) {
+      final controller = _controllers[i];
+      if (controller != null && controller.value.isInitialized) {
+        if (i == index) {
+          controller.play();
+          debugPrint('▶️ Playing video $i');
+        } else {
+          controller.pause();
+          debugPrint('⏸️ Pausing video $i');
+        }
+      } else if (i == index && controller == null) {
+        debugPrint('⚠️ Video $i is the current page but not initialized!');
+      }
     }
   }
 
@@ -130,7 +162,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _getStarted() {
-    // Navigate to ModernAuthScreen instead of MainScreen
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const ModernAuthScreen()),
       (route) => false,
@@ -196,20 +227,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: PageView.builder(
                   controller: _pageController,
                   itemCount: _pages.length,
-                  onPageChanged: (index) async {
-                    _currentIndex = index;
-                    await _playIndex(index);
-                    setState(() {});
-                  },
+                  onPageChanged: _onPageChanged,
                   itemBuilder: (context, index) {
-                    final controller = _controllers[index];
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20.0),
                       child: OnboardingCard(
-                        key: ValueKey(index), // 👈 prevents weird reuse
+                        key: ValueKey('card_$index'),
                         data: _pages[index],
                         isActive: index == _currentIndex,
-                        videoController: controller,
+                        videoController: _controllers[index],
+                        hasError: _hasError[index],
                       ),
                     );
                   },
@@ -292,16 +319,21 @@ class OnboardingCard extends StatelessWidget {
   final OnboardingData data;
   final bool isActive;
   final VideoPlayerController? videoController;
+  final bool hasError;
 
   const OnboardingCard({
     Key? key,
     required this.data,
     required this.isActive,
-    this.videoController,
+    required this.videoController,
+    required this.hasError,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    final bool hasVideo = videoController != null && 
+                          videoController!.value.isInitialized;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       transform: Matrix4.identity()
@@ -309,7 +341,7 @@ class OnboardingCard extends StatelessWidget {
         ..translate(0.0, isActive ? 0.0 : 12.0),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 20),
-        clipBehavior: Clip.hardEdge, // 👈 ensure no overflow artefacts
+        clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
@@ -323,49 +355,112 @@ class OnboardingCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Full-bleed video with BoxFit.cover (consistent across aspect ratios)
-            if (videoController != null && videoController!.value.isInitialized)
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final vSize = videoController!.value.size;
-                  return FittedBox(
-                    fit: BoxFit.cover,
-                    child: SizedBox(
-                      width: vSize.width,
-                      height: vSize.height,
-                      child: VideoPlayer(videoController!),
-                    ),
-                  );
-                },
-              )
-            else
-              // Fallback gradient while initializing
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      data.backgroundColor.withOpacity(0.3),
-                      data.backgroundColor.withOpacity(0.8),
-                      data.backgroundColor,
-                    ],
-                  ),
-                ),
-              ),
-
-            // Top→bottom overlay
+            // Background - always show gradient, video on top if available
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black.withOpacity(0.7)],
+                  colors: [
+                    data.backgroundColor.withOpacity(0.3),
+                    data.backgroundColor.withOpacity(0.8),
+                    data.backgroundColor,
+                  ],
                 ),
               ),
             ),
 
-            // Text
+            // Video layer (if available)
+            if (hasVideo)
+              FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: videoController!.value.size.width,
+                  height: videoController!.value.size.height,
+                  child: VideoPlayer(videoController!),
+                ),
+              )
+            else if (hasError)
+              // Show error message if video failed to load
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.all(40),
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.6),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.red.withOpacity(0.5),
+                      width: 2,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.video_library_outlined,
+                        color: Colors.white.withOpacity(0.8),
+                        size: 64,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Video Unavailable',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This video could not be loaded.\nPlease check the video file format.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.7),
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (isActive && videoController != null && !videoController!.value.isInitialized)
+              // Show loading indicator for current page if video is initializing
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Loading video...',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // Gradient overlay - always present
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withOpacity(0.7),
+                  ],
+                ),
+              ),
+            ),
+
+            // Text content
             Positioned(
               bottom: 40,
               left: 24,
